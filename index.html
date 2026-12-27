@@ -83,7 +83,18 @@
   .paper .greeting {
     font-size: 15px; color: var(--accent); margin-bottom: 8px;
     position: relative; z-index: 1;
+    display: flex; align-items: baseline; gap: 2px;
   }
+  .to-name-input {
+    display: inline; width: auto; min-width: 60px; max-width: 140px;
+    background: transparent; border: none; outline: none;
+    border-bottom: 1px dashed var(--accent);
+    font-family: inherit; font-size: 15px; color: var(--accent);
+    padding: 0 2px 2px; text-align: center;
+    transition: border-color .2s;
+  }
+  .to-name-input:focus { border-bottom-style: solid; }
+  .to-name-input::placeholder { color: #c4b8a8; }
 
   /* 心情标签 */
   .moods { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -205,7 +216,7 @@
   </div>
 
   <div class="paper">
-    <div class="greeting">致 <span id="toName">小朋友</span>：</div>
+    <div class="greeting">致 <input type="text" id="toNameInput" class="to-name-input" value="小朋友" maxlength="12" placeholder="称呼">：</div>
     <textarea id="letterText" placeholder="今天想跟你说……" maxlength="2000"></textarea>
     <div class="char-count"><span id="charCount">0</span> / 2000</div>
   </div>
@@ -261,9 +272,27 @@
   var toast = $('errorToast');
   var selectedMood = '';
 
-  /* 收件人名字（可通过 URL 参数自定义） */
-  var toName = new URLSearchParams(location.search).get('to') || '小朋友';
-  $('toName').textContent = toName;
+  /* 收件人称呼：input 可编辑，记住上次用的 */
+  var toNameEl = $('toNameInput');
+  /* 恢复上次的称呼 */
+  try {
+    var savedTo = localStorage.getItem('letter_to_name');
+    if (savedTo) toNameEl.value = savedTo;
+  } catch (e) {}
+  /* URL 参数优先 */
+  var urlTo = new URLSearchParams(location.search).get('to');
+  if (urlTo) toNameEl.value = urlTo;
+  /* 输入时自动保存 */
+  toNameEl.addEventListener('input', function () {
+    try { localStorage.setItem('letter_to_name', toNameEl.value.trim()); } catch (e) {}
+  });
+  /* 输入框宽度随内容自适应 */
+  function fitToName() {
+    var len = toNameEl.value.length;
+    toNameEl.style.width = Math.max(60, Math.min(140, len * 16 + 20)) + 'px';
+  }
+  toNameEl.addEventListener('input', fitToName);
+  fitToName();
 
   /* 字数统计 + 按钮状态 */
   textEl.addEventListener('input', function () {
@@ -306,7 +335,7 @@
         'Prefer': 'return=minimal'
       },
       body: JSON.stringify({
-        content: text,
+        content: '致 ' + (toNameEl.value.trim() || '小朋友') + '：\n\n' + text,
         mood: selectedMood || '日常',
         author: authorEl.value.trim() || '姐姐'
       })
